@@ -1,6 +1,13 @@
 # <p align="center">SteamGuard Web</p>
 
-### <p align="center"><b>Multi-user Steam Guard manager for Cloudflare Workers</b></p>
+### <p align="center"><b>Self-hosted, multi-user Steam Guard authenticator for Cloudflare Workers</b></p>
+
+<p align="center">
+  <a href="https://tooonychen.github.io/steamguard-web/">Website</a> ·
+  <a href="README_zh.md">简体中文</a> ·
+  <a href="#deploy--option-b-from-source-recommended">Deploy</a> ·
+  <a href="docs/architecture.md">Architecture</a>
+</p>
 
 <p align="center">
   <a href="https://deploy.workers.cloudflare.com/?url=https://github.com/TooonyChen/steamguard-web">
@@ -10,7 +17,7 @@
 
 ---
 
-A web port of Steam Guard that runs as a single Cloudflare Worker with a built-in React UI. Built for small group of friends who need to share a small set of Steam accounts safely.
+A web port of the Steam mobile authenticator that runs as a single Cloudflare Worker with a built-in React UI. It generates Steam Guard 2FA codes, handles trade and market confirmations, and approves logins from any browser. Built for a small group of friends who need to share a small set of Steam accounts safely, as a hosted alternative to passing around Steam Desktop Authenticator (SDA) or steamguard-cli `.maFile`s.
 
 - Generates Steam Guard codes for any number of accounts you import.
 - An **admin** can import `.maFile`s, set up or transfer authenticators, list & act on mobile confirmations, approve QR / push login sessions, and export Full `.maFile` backups.
