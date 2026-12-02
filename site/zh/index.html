@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SteamGuard Web：可自部署的云端 Steam 令牌（网页版），支持多人共享账号</title>
+  <meta name="description" content="开源的网页版 Steam 令牌（Steam Guard），部署在 Cloudflare Workers 上。在浏览器里查看令牌验证码、确认交易和市场上架、批准登录，还能把指定账号的验证码共享给朋友，不用把 maFile 发给任何人。">
+  <meta name="keywords" content="Steam 令牌, 云端 Steam 令牌, 云令牌, 网页版 Steam 令牌, Steam Guard, Steam 手机令牌, Steam 验证码, maFile, SDA 替代, Steam Desktop Authenticator, steamguard-cli, 共享 Steam 账号, 交易确认, 自部署, Cloudflare Workers">
+  <meta name="author" content="TooonyChen">
+  <meta name="theme-color" content="#0f141b">
+  <link rel="canonical" href="https://tooonychen.github.io/steamguard-web/zh/">
+  <link rel="alternate" hreflang="en" href="https://tooonychen.github.io/steamguard-web/">
+  <link rel="alternate" hreflang="zh-Hans" href="https://tooonychen.github.io/steamguard-web/zh/">
+  <link rel="alternate" hreflang="x-default" href="https://tooonychen.github.io/steamguard-web/">
+  <link rel="icon" href="../favicon.ico">
+  <link rel="stylesheet" href="../style.css">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="SteamGuard Web">
+  <meta property="og:title" content="SteamGuard Web：可自部署的云端 Steam 令牌">
+  <meta property="og:description" content="云端 Steam 令牌：在任何浏览器里查看验证码、确认交易、批准登录。一个 Cloudflare Worker，加密存储，按用户授权。">
+  <meta property="og:url" content="https://tooonychen.github.io/steamguard-web/zh/">
+  <meta property="og:image" content="https://tooonychen.github.io/steamguard-web/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="SteamGuard Web：可自部署的云端 Steam 令牌">
+  <meta name="twitter:description" content="云端 Steam 令牌：在任何浏览器里查看验证码、确认交易、批准登录。一个 Cloudflare Worker，加密存储，按用户授权。">
+  <meta name="twitter:image" content="https://tooonychen.github.io/steamguard-web/og.png">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "name": "SteamGuard Web",
+        "inLanguage": "zh-Hans",
+        "description": "开源、支持多用户的网页版 Steam 令牌，以单个 Cloudflare Worker 运行。可生成 Steam Guard 验证码、处理手机确认和登录批准，并允许管理员把账号共享给只读用户。",
+        "url": "https://tooonychen.github.io/steamguard-web/zh/",
+        "image": "https://tooonychen.github.io/steamguard-web/screenshots/codes.png",
+        "applicationCategory": "SecurityApplication",
+        "operatingSystem": "Web, Cloudflare Workers",
+        "license": "https://opensource.org/licenses/MIT",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "author": { "@type": "Person", "name": "TooonyChen", "url": "https://github.com/TooonyChen" }
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "SteamGuard Web 免费吗？",
+            "acceptedAnswer": { "@type": "Answer", "text": "免费。代码以 MIT 协议开源，小规模使用在 Cloudflare Workers 和 D1 的免费额度内就够了。" }
+          },
+          {
+            "@type": "Question",
+            "name": "能导入 SDA 或 steamguard-cli 的 maFile 吗？",
+            "acceptedAnswer": { "@type": "Answer", "text": "可以，两种 maFile 格式都支持。如果 maFile 被 Steam Desktop Authenticator 加密过，需要先在 SDA 里关闭加密再导出。" }
+          },
+          {
+            "@type": "Question",
+            "name": "只读用户能盗号或者确认交易吗？",
+            "acceptedAnswer": { "@type": "Answer", "text": "只读用户只能看到管理员分配给他的账号的令牌验证码。交易和市场确认、绑定或移除令牌、导出 maFile 都只有管理员能做，并且每次请求都会在服务端校验权限。" }
+          },
+          {
+            "@type": "Question",
+            "name": "Steam 密钥存在哪里？",
+            "acceptedAnswer": { "@type": "Answer", "text": "存在你自己的 Cloudflare D1 数据库里，每个账号用独立密钥做 AES-256-GCM 加密。账号密钥再用由 APP_SECRET 派生的密钥按用户分别包裹，所以只拿到数据库也解不开。" }
+          },
+          {
+            "@type": "Question",
+            "name": "没有手机能绑定新令牌吗？",
+            "acceptedAnswer": { "@type": "Answer", "text": "可以。管理员可以直接在网页上给账号绑定新的 Steam 手机令牌，或者把已有的令牌转移过来。" }
+          },
+          {
+            "@type": "Question",
+            "name": "这个项目和 Valve 有关系吗？",
+            "acceptedAnswer": { "@type": "Answer", "text": "没有。SteamGuard Web 是独立的开源项目，Steam 和 Steam Guard 是 Valve Corporation 的商标。" }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap">
+      <a class="brand" href="./"><img src="../favicon.ico" alt="" width="22" height="22">SteamGuard Web</a>
+      <nav>
+        <a class="hide-sm" href="#features">功能</a>
+        <a class="hide-sm" href="#deploy">部署</a>
+        <a class="hide-sm" href="#faq">常见问题</a>
+        <a class="lang" href="../" hreflang="en" lang="en">English</a>
+        <a href="https://github.com/TooonyChen/steamguard-web">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero wrap">
+      <span class="eyebrow">开源 / MIT / Cloudflare Workers</span>
+      <h1>云端 Steam 令牌，<em>安全地</em>和朋友共享账号</h1>
+      <p class="lede">SteamGuard Web 是一个部署在你自己 Cloudflare 账号里的云端 Steam 令牌，用任何浏览器都能打开。它能为你的所有账号生成令牌验证码、确认交易、批准登录，还能让朋友只看到你指定账号的验证码。没有人会拿到你的 maFile。</p>
+      <div class="cta">
+        <a class="btn primary" href="https://deploy.workers.cloudflare.com/?url=https://github.com/TooonyChen/steamguard-web">部署到 Cloudflare</a>
+        <a class="btn" href="https://github.com/TooonyChen/steamguard-web">在 GitHub 查看</a>
+      </div>
+      <p class="hero-meta">Workers 和 D1 的免费额度就能跑，不需要维护服务器。</p>
+      <div class="shot">
+        <img src="../screenshots/codes.png" width="2560" height="1600" alt="SteamGuard Web 验证码页面，显示多个 Steam 账号的实时令牌验证码和头像" fetchpriority="high">
+      </div>
+    </div>
+
+    <section id="features">
+      <div class="wrap">
+        <h2>功能</h2>
+        <p class="section-lede">Steam 手机令牌的网页移植版，适合几个朋友共用少量 Steam 账号的场景。</p>
+        <div class="grid">
+          <div class="card">
+            <h3>所有账号的令牌验证码</h3>
+            <p>导入任意数量的账号，在手机或电脑浏览器里查看两步验证码。验证码实时刷新并带倒计时。</p>
+          </div>
+          <div class="card">
+            <h3>交易与市场确认</h3>
+            <p>列出待处理的手机确认，查看详情，逐个或批量接受、拒绝。</p>
+          </div>
+          <div class="card">
+            <h3>登录批准与扫码登录</h3>
+            <p>批准或拒绝待处理的 Steam 登录请求，也可以用摄像头扫描 Steam 二维码在其他设备上登录。</p>
+          </div>
+          <div class="card">
+            <h3>maFile 导入与导出</h3>
+            <p>从 Steam Desktop Authenticator（SDA）或 steamguard-cli 迁移账号。想离开时可以随时导出完整的 <code>.maFile</code> 备份。</p>
+          </div>
+          <div class="card">
+            <h3>绑定或转移令牌</h3>
+            <p>给新账号绑定 Steam 令牌，或把已有的令牌转移进来，全程不需要打开 Steam 手机应用。</p>
+          </div>
+          <div class="card">
+            <h3>按用户、按账号授权</h3>
+            <p>给每个只读用户分配他可以看的账号。撤销某一项授权时，不需要为其他人轮换任何密钥。</p>
+          </div>
+          <div class="card">
+            <h3>加密存储</h3>
+            <p>shared secret、identity secret 和令牌都以 AES-256-GCM 加密后存入 D1，数据库里不会出现明文 maFile。</p>
+          </div>
+          <div class="card">
+            <h3>审计日志</h3>
+            <p>每一次涉及 Steam 密钥的操作都会写入审计事件，谁查看、确认或导出了什么都有记录。</p>
+          </div>
+          <div class="card">
+            <h3>只有一个 Worker</h3>
+            <p>Hono API 和 React 界面打包成一个 Cloudflare Worker，数据存在 D1。一条命令完成部署。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="roles">
+      <div class="wrap">
+        <h2>管理员负责管理，只读用户只看验证码</h2>
+        <p class="section-lede">共享账号通常意味着把 maFile 发给对方，对方就拿到了全部权限。在这里，只读用户有自己的登录账号，只能看到分配给他的账号的验证码。</p>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr><th>能力</th><th>管理员</th><th>只读用户</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>查看令牌验证码</td><td class="yes">所有账号</td><td class="yes">仅已分配的账号</td></tr>
+              <tr><td>确认交易和市场上架</td><td class="yes">可以</td><td class="no">不可以</td></tr>
+              <tr><td>导入或导出 maFile</td><td class="yes">可以</td><td class="no">不可以</td></tr>
+              <tr><td>绑定、转移或移除令牌</td><td class="yes">可以</td><td class="no">不可以</td></tr>
+              <tr><td>管理用户、查看审计日志</td><td class="yes">可以</td><td class="no">不可以</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="screenshots">
+      <div class="wrap">
+        <h2>界面截图</h2>
+        <p class="section-lede">手机和电脑都能用，默认深色主题。</p>
+        <div class="phones">
+          <figure>
+            <div class="shot"><img loading="lazy" src="../screenshots/codes-phone.png" width="1170" height="1992" alt="手机上管理员看到的 Steam 令牌验证码页面"></div>
+            <figcaption>手机上的管理员视图</figcaption>
+          </figure>
+          <figure>
+            <div class="shot"><img loading="lazy" src="../screenshots/viewer-phone.png" width="1170" height="1992" alt="手机上只读用户只能看到分配给他的 Steam 账号"></div>
+            <figcaption>只读用户只能看到分配给他的账号</figcaption>
+          </figure>
+        </div>
+        <div class="gallery">
+          <figure>
+            <div class="shot"><img loading="lazy" src="../screenshots/signins.png" width="2560" height="1600" alt="登录状态页面，列出每个账号的 Steam 手机会话状态"></div>
+            <figcaption>每个账号的 Steam 会话状态</figcaption>
+          </figure>
+          <figure>
+            <div class="shot"><img loading="lazy" src="../screenshots/users.png" width="2560" height="1600" alt="用户页面，显示只读用户及其被分配的 Steam 账号"></div>
+            <figcaption>只读用户及其分配的账号</figcaption>
+          </figure>
+          <figure>
+            <div class="shot"><img loading="lazy" src="../screenshots/audit.png" width="2560" height="1600" alt="涉及密钥操作的审计日志"></div>
+            <figcaption>审计日志</figcaption>
+          </figure>
+        </div>
+        <p class="demo-note">截图使用演示数据，账号名、Steam ID 和头像都是虚构的。</p>
+      </div>
+    </section>
+
+    <section id="deploy">
+      <div class="wrap">
+        <h2>大约五分钟完成部署</h2>
+        <p class="section-lede">需要一个 Cloudflare 账号和 <a href="https://bun.sh">Bun</a>。完整步骤（包括本地开发）见 <a href="https://github.com/TooonyChen/steamguard-web/blob/main/README_zh.md">中文 README</a>。</p>
+        <ol class="steps">
+          <li>
+            <h3>克隆并安装依赖</h3>
+<pre><code>git clone https://github.com/TooonyChen/steamguard-web.git
+cd steamguard-web
+bun install
+bunx wrangler login</code></pre>
+          </li>
+          <li>
+            <h3>创建 D1 数据库</h3>
+            <p>把返回的 <code>database_id</code> 填进 <code>wrangler.jsonc</code>。</p>
+<pre><code>bunx wrangler d1 create steamguard-web</code></pre>
+          </li>
+          <li>
+            <h3>生成两个密钥</h3>
+            <p>把 <code>APP_SECRET</code> 和 <code>INITIAL_ADMIN_PASSWORD</code> 写进 <code>.env</code>，再把 <code>APP_SECRET</code> 上传为 Worker secret。</p>
+<pre><code>cp .env.example .env
+openssl rand -base64 48    # APP_SECRET
+openssl rand -hex 32       # INITIAL_ADMIN_PASSWORD
+grep '^APP_SECRET=' .env | cut -d= -f2- | bunx wrangler secret put APP_SECRET</code></pre>
+          </li>
+          <li>
+            <h3>部署</h3>
+            <p>这条命令会构建界面、执行数据库迁移、上传 Worker 并创建第一个管理员。用 <code>admin</code> 登录后会要求你立刻修改密码。</p>
+<pre><code>bun run deploy</code></pre>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="security">
+      <div class="wrap">
+        <h2>安全模型</h2>
+        <p class="section-lede">令牌密钥存在你自己的 Cloudflare 账号里。设计时假设数据库可能泄露，即使泄露密钥也读不出来。</p>
+        <div class="grid">
+          <div class="card">
+            <h3>每个账号独立密钥</h3>
+            <p>每个账号的密钥数据用各自的 32 字节密钥加密。这把密钥再用 <code>APP_SECRET</code> 派生的密钥，为每个被授权的用户单独包裹。</p>
+          </div>
+          <div class="card">
+            <h3>每次请求都校验</h3>
+            <p>权限由 API 在每一次涉及密钥的调用上校验，界面上隐藏按钮从来不是唯一的防线。</p>
+          </div>
+          <div class="card">
+            <h3>唯一的明文出口</h3>
+            <p>完整 maFile 导出是唯一返回明文密钥的接口：仅管理员可用，一次一个账号，每次都记入审计日志。</p>
+          </div>
+        </div>
+        <p class="section-lede" style="margin: 24px 0 0">公开部署时建议在 Worker 前面加一层 <a href="https://developers.cloudflare.com/cloudflare-one/policies/access/">Cloudflare Access</a>。请备份好 <code>APP_SECRET</code>，丢了它已存储的账号就无法解密。更多细节见<a href="https://github.com/TooonyChen/steamguard-web/blob/main/docs/architecture_zh.md">架构文档</a>。</p>
+      </div>
+    </section>
+
+    <section id="faq">
+      <div class="wrap">
+        <h2 style="margin-bottom:28px">常见问题</h2>
+        <details>
+          <summary>SteamGuard Web 免费吗？</summary>
+          <p>免费。代码以 MIT 协议开源，小规模使用在 Cloudflare Workers 和 D1 的免费额度内就够了。</p>
+        </details>
+        <details>
+          <summary>能导入 SDA 或 steamguard-cli 的 maFile 吗？</summary>
+          <p>可以，两种 maFile 格式都支持。如果 maFile 被 Steam Desktop Authenticator 加密过，需要先在 SDA 里关闭加密再导出。</p>
+        </details>
+        <details>
+          <summary>只读用户能盗号或者确认交易吗？</summary>
+          <p>只读用户只能看到管理员分配给他的账号的令牌验证码。交易和市场确认、绑定或移除令牌、导出 maFile 都只有管理员能做，并且每次请求都会在服务端校验权限。</p>
+        </details>
+        <details>
+          <summary>Steam 密钥存在哪里？</summary>
+          <p>存在你自己的 Cloudflare D1 数据库里，每个账号用独立密钥做 AES-256-GCM 加密。账号密钥再用由 <code>APP_SECRET</code> 派生的密钥按用户分别包裹，所以只拿到数据库也解不开。</p>
+        </details>
+        <details>
+          <summary>没有手机能绑定新令牌吗？</summary>
+          <p>可以。管理员可以直接在网页上给账号绑定新的 Steam 手机令牌，或者把已有的令牌转移过来。</p>
+        </details>
+        <details>
+          <summary>这个项目和 Valve 有关系吗？</summary>
+          <p>没有。SteamGuard Web 是独立的开源项目，Steam 和 Steam Guard 是 Valve Corporation 的商标。</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p>SteamGuard Web 以 <a href="https://github.com/TooonyChen/steamguard-web/blob/main/LICENSE">MIT 协议</a>发布，源码在 <a href="https://github.com/TooonyChen/steamguard-web">GitHub</a>。</p>
+      <p>协议实现移植自 <a href="https://github.com/dyc3/steamguard-cli">steamguard-cli</a> 库（MIT / Apache 2.0）。</p>
+      <p>与 Valve Corporation 无关。Steam 和 Steam Guard 是 Valve Corporation 的商标。</p>
+    </div>
+  </footer>
+</body>
+</html>

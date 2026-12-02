@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SteamGuard Web: self-hosted Steam Guard authenticator for shared accounts</title>
+  <meta name="description" content="Open-source web Steam Guard authenticator that runs on Cloudflare Workers. Generate 2FA codes, confirm trades and approve logins from any browser, and share Steam accounts with friends without handing out maFiles.">
+  <meta name="keywords" content="Steam Guard, Steam authenticator, cloud Steam Guard, Steam Guard web, Steam Desktop Authenticator alternative, SDA alternative, steamguard-cli, maFile, Steam 2FA, trade confirmations, shared Steam account, self-hosted, Cloudflare Workers">
+  <meta name="author" content="TooonyChen">
+  <meta name="theme-color" content="#0f141b">
+  <link rel="canonical" href="https://tooonychen.github.io/steamguard-web/">
+  <link rel="alternate" hreflang="en" href="https://tooonychen.github.io/steamguard-web/">
+  <link rel="alternate" hreflang="zh-Hans" href="https://tooonychen.github.io/steamguard-web/zh/">
+  <link rel="alternate" hreflang="x-default" href="https://tooonychen.github.io/steamguard-web/">
+  <link rel="icon" href="favicon.ico">
+  <link rel="stylesheet" href="style.css">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="SteamGuard Web">
+  <meta property="og:title" content="SteamGuard Web: self-hosted Steam Guard for shared accounts">
+  <meta property="og:description" content="Steam Guard in the cloud: codes, trade confirmations and login approvals from any browser. One Cloudflare Worker, encrypted storage, per-user access.">
+  <meta property="og:url" content="https://tooonychen.github.io/steamguard-web/">
+  <meta property="og:image" content="https://tooonychen.github.io/steamguard-web/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="zh_CN">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="SteamGuard Web: self-hosted Steam Guard for shared accounts">
+  <meta name="twitter:description" content="Steam Guard in the cloud: codes, trade confirmations and login approvals from any browser. One Cloudflare Worker, encrypted storage, per-user access.">
+  <meta name="twitter:image" content="https://tooonychen.github.io/steamguard-web/og.png">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "name": "SteamGuard Web",
+        "description": "Open-source, multi-user web Steam Guard authenticator that runs as a single Cloudflare Worker. Generates Steam Guard codes, handles mobile confirmations and login approvals, and lets an admin share accounts with viewers.",
+        "url": "https://tooonychen.github.io/steamguard-web/",
+        "image": "https://tooonychen.github.io/steamguard-web/screenshots/codes.png",
+        "applicationCategory": "SecurityApplication",
+        "operatingSystem": "Web, Cloudflare Workers",
+        "license": "https://opensource.org/licenses/MIT",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "author": { "@type": "Person", "name": "TooonyChen", "url": "https://github.com/TooonyChen" }
+      },
+      {
+        "@type": "SoftwareSourceCode",
+        "name": "steamguard-web",
+        "codeRepository": "https://github.com/TooonyChen/steamguard-web",
+        "programmingLanguage": "TypeScript",
+        "runtimePlatform": "Cloudflare Workers",
+        "license": "https://opensource.org/licenses/MIT"
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Is SteamGuard Web free to run?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Yes. The code is MIT licensed, and a small instance fits within the Cloudflare Workers and D1 free tiers." }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I import maFiles from Steam Desktop Authenticator or steamguard-cli?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Yes. Both maFile layouts are accepted. A maFile encrypted by Steam Desktop Authenticator has to be exported without encryption first." }
+          },
+          {
+            "@type": "Question",
+            "name": "Can a viewer steal an account or confirm trades?",
+            "acceptedAnswer": { "@type": "Answer", "text": "A viewer only sees Steam Guard codes for the accounts an admin assigned to them. Trade and market confirmations, authenticator setup and removal, and maFile export are admin-only and checked on every request." }
+          },
+          {
+            "@type": "Question",
+            "name": "Where are the Steam secrets stored?",
+            "acceptedAnswer": { "@type": "Answer", "text": "In your own Cloudflare D1 database, encrypted with AES-256-GCM under a per-account key. Each key is wrapped per user with a key derived from the APP_SECRET Worker secret, so a database dump alone cannot be decrypted." }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I set up a new authenticator without a phone?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Yes. An admin can add a new Steam Guard mobile authenticator to an account or transfer an existing one, directly from the web UI." }
+          },
+          {
+            "@type": "Question",
+            "name": "Is this affiliated with Valve?",
+            "acceptedAnswer": { "@type": "Answer", "text": "No. SteamGuard Web is an independent open-source project. Steam and Steam Guard are trademarks of Valve Corporation." }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap">
+      <a class="brand" href="./"><img src="favicon.ico" alt="" width="22" height="22">SteamGuard Web</a>
+      <nav>
+        <a class="hide-sm" href="#features">Features</a>
+        <a class="hide-sm" href="#deploy">Deploy</a>
+        <a class="hide-sm" href="#faq">FAQ</a>
+        <a class="lang" href="zh/" hreflang="zh-Hans" lang="zh-Hans">中文</a>
+        <a href="https://github.com/TooonyChen/steamguard-web">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero wrap">
+      <span class="eyebrow">Open source / MIT / Cloudflare Workers</span>
+      <h1>Steam Guard in the cloud, <em>shared safely</em> with friends</h1>
+      <p class="lede">SteamGuard Web is a self-hosted Steam authenticator that lives in your own Cloudflare account and opens in any browser. It generates Steam Guard codes, confirms trades and approves logins for all your accounts, and lets you give friends code-only access to the accounts you pick. Nobody gets a copy of your maFile.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://deploy.workers.cloudflare.com/?url=https://github.com/TooonyChen/steamguard-web">Deploy to Cloudflare</a>
+        <a class="btn" href="https://github.com/TooonyChen/steamguard-web">View on GitHub</a>
+      </div>
+      <p class="hero-meta">Runs on the Workers and D1 free tiers. No server to maintain.</p>
+      <div class="shot">
+        <img src="screenshots/codes.png" width="2560" height="1600" alt="SteamGuard Web codes page showing live Steam Guard codes for several Steam accounts with their avatars" fetchpriority="high">
+      </div>
+    </div>
+
+    <section id="features">
+      <div class="wrap">
+        <h2>What it does</h2>
+        <p class="section-lede">A web port of the Steam mobile authenticator, built for a small group that shares a handful of Steam accounts.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>Steam Guard codes for every account</h3>
+            <p>Import any number of accounts and read their 2FA codes from a phone or desktop browser. Codes refresh live with a countdown.</p>
+          </div>
+          <div class="card">
+            <h3>Trade and market confirmations</h3>
+            <p>List pending mobile confirmations, open their details, and accept or deny them one at a time or in bulk.</p>
+          </div>
+          <div class="card">
+            <h3>Login approvals and QR sign-in</h3>
+            <p>Approve or deny pending Steam login sessions, and scan a Steam QR code with your camera to sign in on another device.</p>
+          </div>
+          <div class="card">
+            <h3>maFile import and export</h3>
+            <p>Bring accounts over from Steam Desktop Authenticator or steamguard-cli. Export a full <code>.maFile</code> backup whenever you want to leave.</p>
+          </div>
+          <div class="card">
+            <h3>Set up or transfer an authenticator</h3>
+            <p>Add Steam Guard to a fresh account or move an existing authenticator into the app, without touching the Steam mobile app.</p>
+          </div>
+          <div class="card">
+            <h3>Per-user, per-account access</h3>
+            <p>Assign each viewer exactly the accounts they may see. Revoking one grant never requires rotating secrets for anyone else.</p>
+          </div>
+          <div class="card">
+            <h3>Encrypted at rest</h3>
+            <p>Shared secrets, identity secrets and tokens are AES-256-GCM encrypted in D1. The database never holds a plaintext maFile.</p>
+          </div>
+          <div class="card">
+            <h3>Audit log</h3>
+            <p>Every action that touches a Steam secret writes an audit event, so you can see who viewed, confirmed or exported what.</p>
+          </div>
+          <div class="card">
+            <h3>One Worker, nothing else</h3>
+            <p>A Hono API and a React UI ship as a single Cloudflare Worker backed by D1. Deployment is one command.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="roles">
+      <div class="wrap">
+        <h2>Admins manage, viewers read codes</h2>
+        <p class="section-lede">Sharing an account usually means sending someone the maFile, which gives them everything. Here a viewer gets a login of their own and sees codes only for the accounts assigned to them.</p>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr><th>Capability</th><th>Admin</th><th>Viewer</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>View Steam Guard codes</td><td class="yes">All accounts</td><td class="yes">Assigned accounts only</td></tr>
+              <tr><td>Confirm trades and market listings</td><td class="yes">Yes</td><td class="no">No</td></tr>
+              <tr><td>Import or export a maFile</td><td class="yes">Yes</td><td class="no">No</td></tr>
+              <tr><td>Set up, transfer or remove an authenticator</td><td class="yes">Yes</td><td class="no">No</td></tr>
+              <tr><td>Manage users and read the audit log</td><td class="yes">Yes</td><td class="no">No</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="screenshots">
+      <div class="wrap">
+        <h2>Screenshots</h2>
+        <p class="section-lede">The UI works on phones and desktops. Dark by default.</p>
+        <div class="phones">
+          <figure>
+            <div class="shot"><img loading="lazy" src="screenshots/codes-phone.png" width="1170" height="1992" alt="Admin view of the Steam Guard codes page on a phone"></div>
+            <figcaption>Admin on a phone</figcaption>
+          </figure>
+          <figure>
+            <div class="shot"><img loading="lazy" src="screenshots/viewer-phone.png" width="1170" height="1992" alt="Viewer account on a phone showing only the Steam accounts assigned to them"></div>
+            <figcaption>A viewer sees only their assigned accounts</figcaption>
+          </figure>
+        </div>
+        <div class="gallery">
+          <figure>
+            <div class="shot"><img loading="lazy" src="screenshots/signins.png" width="2560" height="1600" alt="Sign-ins page listing the Steam mobile session status of each account"></div>
+            <figcaption>Steam session status per account</figcaption>
+          </figure>
+          <figure>
+            <div class="shot"><img loading="lazy" src="screenshots/users.png" width="2560" height="1600" alt="Users page with viewers and the Steam accounts assigned to each"></div>
+            <figcaption>Viewers and their assigned accounts</figcaption>
+          </figure>
+          <figure>
+            <div class="shot"><img loading="lazy" src="screenshots/audit.png" width="2560" height="1600" alt="Audit log of secret-backed actions"></div>
+            <figcaption>Audit log</figcaption>
+          </figure>
+        </div>
+        <p class="demo-note">Screenshots use demo data. The account names, Steam IDs and avatars are made up.</p>
+      </div>
+    </section>
+
+    <section id="deploy">
+      <div class="wrap">
+        <h2>Deploy in about five minutes</h2>
+        <p class="section-lede">You need a Cloudflare account and <a href="https://bun.sh">Bun</a>. The <a href="https://github.com/TooonyChen/steamguard-web#deploy--option-b-from-source-recommended">README</a> has the full walkthrough, including local development.</p>
+        <ol class="steps">
+          <li>
+            <h3>Clone and install</h3>
+<pre><code>git clone https://github.com/TooonyChen/steamguard-web.git
+cd steamguard-web
+bun install
+bunx wrangler login</code></pre>
+          </li>
+          <li>
+            <h3>Create the D1 database</h3>
+            <p>Copy the returned <code>database_id</code> into <code>wrangler.jsonc</code>.</p>
+<pre><code>bunx wrangler d1 create steamguard-web</code></pre>
+          </li>
+          <li>
+            <h3>Generate the two secrets</h3>
+            <p>Put <code>APP_SECRET</code> and <code>INITIAL_ADMIN_PASSWORD</code> in <code>.env</code>, then push <code>APP_SECRET</code> to the Worker.</p>
+<pre><code>cp .env.example .env
+openssl rand -base64 48    # APP_SECRET
+openssl rand -hex 32       # INITIAL_ADMIN_PASSWORD
+grep '^APP_SECRET=' .env | cut -d= -f2- | bunx wrangler secret put APP_SECRET</code></pre>
+          </li>
+          <li>
+            <h3>Deploy</h3>
+            <p>Builds the UI, runs migrations, uploads the Worker and creates the first admin. Log in as <code>admin</code> and you will be asked to change the password.</p>
+<pre><code>bun run deploy</code></pre>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="security">
+      <div class="wrap">
+        <h2>Security model</h2>
+        <p class="section-lede">Your authenticator secrets live in your own Cloudflare account. The design assumes the database can leak and still keeps them unreadable.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>Per-account keys</h3>
+            <p>Each account's secrets are encrypted with their own 32-byte key. That key is wrapped separately for every authorised user with a key derived from <code>APP_SECRET</code>.</p>
+          </div>
+          <div class="card">
+            <h3>Checks on every request</h3>
+            <p>Permissions are enforced by the API on each secret-backed call. Hiding a button in the UI is never the only barrier.</p>
+          </div>
+          <div class="card">
+            <h3>One plaintext exit</h3>
+            <p>The full maFile export is the only route that returns plaintext secrets. It is admin-only, one account at a time, and always audited.</p>
+          </div>
+        </div>
+        <p class="section-lede" style="margin: 24px 0 0">For a public deployment, put <a href="https://developers.cloudflare.com/cloudflare-one/policies/access/">Cloudflare Access</a> in front of the Worker. Back up <code>APP_SECRET</code>: without it the stored accounts cannot be decrypted. More detail is in the <a href="https://github.com/TooonyChen/steamguard-web/blob/main/docs/architecture.md">architecture notes</a>.</p>
+      </div>
+    </section>
+
+    <section id="faq">
+      <div class="wrap">
+        <h2 style="margin-bottom:28px">FAQ</h2>
+        <details>
+          <summary>Is SteamGuard Web free to run?</summary>
+          <p>Yes. The code is MIT licensed, and a small instance fits within the Cloudflare Workers and D1 free tiers.</p>
+        </details>
+        <details>
+          <summary>Can I import maFiles from Steam Desktop Authenticator or steamguard-cli?</summary>
+          <p>Yes. Both maFile layouts are accepted. A maFile encrypted by Steam Desktop Authenticator has to be exported without encryption first.</p>
+        </details>
+        <details>
+          <summary>Can a viewer steal an account or confirm trades?</summary>
+          <p>A viewer only sees Steam Guard codes for the accounts an admin assigned to them. Trade and market confirmations, authenticator setup and removal, and maFile export are admin-only and checked on every request.</p>
+        </details>
+        <details>
+          <summary>Where are the Steam secrets stored?</summary>
+          <p>In your own Cloudflare D1 database, encrypted with AES-256-GCM under a per-account key. Each key is wrapped per user with a key derived from the <code>APP_SECRET</code> Worker secret, so a database dump alone cannot be decrypted.</p>
+        </details>
+        <details>
+          <summary>Can I set up a new authenticator without a phone?</summary>
+          <p>Yes. An admin can add a new Steam Guard mobile authenticator to an account or transfer an existing one, directly from the web UI.</p>
+        </details>
+        <details>
+          <summary>Is this affiliated with Valve?</summary>
+          <p>No. SteamGuard Web is an independent open-source project. Steam and Steam Guard are trademarks of Valve Corporation.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p>SteamGuard Web is released under the <a href="https://github.com/TooonyChen/steamguard-web/blob/main/LICENSE">MIT license</a>. Source on <a href="https://github.com/TooonyChen/steamguard-web">GitHub</a>.</p>
+      <p>Protocol code is ported from the <a href="https://github.com/dyc3/steamguard-cli">steamguard-cli</a> library (MIT / Apache 2.0).</p>
+      <p>Not affiliated with Valve Corporation. Steam and Steam Guard are trademarks of Valve Corporation.</p>
+    </div>
+  </footer>
+</body>
+</html>
